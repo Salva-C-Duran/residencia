@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0052cc">
+<link rel="manifest" href="manifest.json">
+<title>Mi Residencia - Sistema Clínico</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+<style>
+:root{--primary:#0052cc;--text:#1a1a1a;--text-secondary:#666;--bg:#f8fafb;--border:#e0e3e8}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,sans-serif;color:var(--text);background:var(--bg);height:100vh}
+#app{display:flex;height:100vh;overflow:hidden}
+.view{display:none;flex:1;flex-direction:column;background:white;overflow:hidden}
+.view.active{display:flex}
+.topbar{background:linear-gradient(135deg,#0052cc 0%,#003d99 100%);color:white;padding:14px 16px;flex-shrink:0;display:flex;justify-content:space-between;align-items:center}
+.topbar-title{font-size:20px;font-weight:700}
+.search-wrap{padding:12px 16px;border-bottom:1px solid var(--border)}
+.search-wrap input{width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-size:13px}
+.content{flex:1;overflow-y:auto}
+.patient-card{padding:12px 16px;border-bottom:1px solid var(--border);cursor:pointer;display:flex;align-items:center;gap:12px;transition:all 0.2s}
+.patient-card:hover{background:var(--bg)}
+.bed-badge{width:40px;height:40px;background:linear-gradient(135deg,#e6f0ff 0%,#d4e4ff 100%);color:var(--primary);font-weight:700;display:flex;align-items:center;justify-content:center;border-radius:8px;flex-shrink:0}
+.pc-info{flex:1;min-width:0}
+.pc-name{font-size:14px;font-weight:600}
+.pc-sub{font-size:12px;color:var(--text-secondary)}
+.detail-topbar{background:linear-gradient(135deg,#0052cc 0%,#003d99 100%);color:white;padding:12px 16px;flex-shrink:0;display:flex;justify-content:space-between;align-items:center}
+.back-btn{background:none;border:none;color:white;font-size:20px;cursor:pointer}
+.tabs-scroll{overflow-x:auto;border-bottom:1px solid var(--border);display:flex;flex-shrink:0;background:white}
+.tab-btn{background:none;border:none;padding:12px 14px;font-size:12px;font-weight:600;color:var(--text-secondary);cursor:pointer;white-space:nowrap;border-bottom:2px solid transparent}
+.tab-btn.active{color:var(--primary);border-bottom-color:var(--primary)}
+.tab-pane{display:none;padding:16px;flex:1;overflow-y:auto}
+.tab-pane.active{display:block}
+.item-card{border:1px solid var(--border);border-radius:6px;padding:10px;margin-bottom:8px;display:flex;align-items:flex-start;gap:8px;background:white;transition:all 0.2s;cursor:move;box-shadow:0 1px 3px rgba(0,0,0,0.08);border-left:4px solid var(--primary)}
+.item-card:hover{box-shadow:0 4px 12px rgba(0,0,0,0.12);transform:translateY(-1px)}
+.item-drag{font-size:14px;color:var(--text-secondary);cursor:grab;flex-shrink:0;user-select:none}
+.item-content{flex:1;font-size:13px;line-height:1.5}
+.item-actions{display:flex;gap:4px;flex-shrink:0}
+.item-btn{background:none;border:none;font-size:14px;cursor:pointer;opacity:0.7;padding:2px 4px}
+.item-btn:hover{opacity:1}
+.item-edit{color:var(--primary)}
+.item-delete{color:#e53935}
+.date-small{color:var(--text-secondary);font-size:11px;margin-top:4px}
+.empty-state{text-align:center;padding:24px 16px;color:var(--text-secondary)}
+.action-btn{width:100%;padding:11px;font-size:13px;font-weight:600;border-radius:6px;cursor:pointer;margin-top:12px;border:none;background:var(--bg);color:var(--primary);border:1px solid var(--border);transition:all 0.2s}
+.action-btn:hover{background:var(--primary);color:white}
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.4);z-index:1000;align-items:flex-end;justify-content:center}
+.modal-overlay.open{display:flex}
+.modal-sheet{background:white;border-radius:16px 16px 0 0;padding:18px;width:100%;max-height:90vh;overflow-y:auto}
+.modal-handle{width:36px;height:4px;background:var(--border);border-radius:2px;margin:0 auto 12px}
+.modal-title{font-size:17px;font-weight:700;margin-bottom:12px}
+.form-label{font-size:11px;font-weight:700;color:var(--text-secondary);display:block;margin:10px 0 5px;text-transform:uppercase}
+.form-input,.form-textarea{width:100%;padding:9px;border:1px solid var(--border);border-radius:6px;background:var(--bg);font-size:13px;font-family:inherit;margin-bottom:8px}
+.form-input:focus,.form-textarea:focus{outline:none;border-color:var(--primary);background:white}
+.form-textarea{min-height:80px;resize:vertical}
+.modal-actions{display:flex;gap:8px;margin-top:12px}
+.btn-save,.btn-cancel{flex:1;padding:11px;border:none;border-radius:6px;cursor:pointer;font-weight:600;font-size:13px}
+.btn-save{background:var(--primary);color:white}
+.btn-cancel{background:var(--bg);border:1px solid var(--border);color:var(--text)}
+.sec-sep{font-size:11px;font-weight:700;color:var(--primary);margin:14px 0 10px;padding-bottom:6px;border-bottom:2px solid #d4e4ff;text-transform:uppercase}
+.version-badge{display:inline-block;font-size:10px;background:#e6f0ff;color:var(--primary);padding:2px 6px;border-radius:4px;margin-left:6px}
+@media(min-width:1200px){#app{flex-direction:row}#viewList{width:380px;border-right:1px solid var(--border);display:flex;flex-direction:column}#viewDetail{flex:1;display:flex;flex-direction:column}.modal-sheet{max-width:500px;border-radius:12px;margin:0}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="viewList" class="view active">
+    <div class="topbar">
+      <div class="topbar-title">Mi Residencia</div>
+    </div>
+    <div class="search-wrap"><input type="search" id="searchInput" placeholder="Buscar…"></div>
+    <div class="content">
+      <div style="padding:12px 16px;font-size:11px;font-weight:700;color:var(--text-secondary);text-transform:uppercase">Pacientes</div>
+      <div id="patientCards"></div>
+      <div style="padding:12px 16px;color:var(--primary);font-size:12px;font-weight:500;cursor:pointer;text-align:center;margin:12px;border:1px dashed var(--border);border-radius:6px;background:var(--bg)" onclick="openNewPatient()">+ Agregar paciente</div>
+    </div>
+  </div>
+
+  <div id="viewDetail" class="view">
+    <div class="detail-topbar">
+      <button class="back-btn" onclick="goBack()">←</button>
+      <div id="detailHeader" style="flex:1"></div>
+    </div>
+    <div class="tabs-scroll" id="tabsContainer"></div>
+    <div id="tabContent" class="tab-pane active"></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modalOverlay" onclick="if(event.target===this)closeModal()">
+  <div class="modal-sheet" id="modalSheet"></div>
+</div>
+
+<script>
+const SK='residencia_v15';
+let patients=[],cid=null,draggedIdx=null;
+
+function todayStr(){return new Date().toISOString().split('T')[0];}
+function fmtDate(s){if(!s)return'—';const[y,m,d]=s.split('-');return`${d}/${m}/${y}`;}
+function val(id){return document.getElementById(id)?.value?.trim()||'';}
+
+function load(){try{const d=JSON.parse(localStorage.getItem(SK));if(d&&d.length>0)patients=d;else patients=makeSample();}catch(e){patients=makeSample();}}
+function save(){localStorage.setItem(SK,JSON.stringify(patients));}
+
+function makeSample(){return[{id:1,bed:'101',name:'González A.',age:67,dx:'IC',status:'watch',admit:'2026-05-15',allergies:'Penicilina',vitals:[{id:1,date:'2026-05-20',fc:'88',fr:'18',ta:'145/90',spo2:'94',glu:'142',versions:[]}],indicas:{dieta:[{id:1,text:'NPO post 18hs',date:'2026-05-20'}],soluciones:[{id:1,text:'SSN 0.9% 1000mL c/6h',date:'2026-05-20'}],medicamentos:[{id:1,name:'Clinda',dose:'600mg',freq:'c/8h',date:'2026-05-20'}],especiales:[{id:1,text:'Vigilancia FC',date:'2026-05-20'}]},labs:[{id:1,name:'Peso',value:'75kg',date:'2026-05-20'},{id:2,name:'Glucosa',value:'142 mg/dL',date:'2026-05-20'}],notas:[{id:1,date:'2026-05-20',text:'Paciente estable',versions:[]}],ic:[],sub:[],qx:{}}];}
+
+function renderList(search=''){const filtered=search?patients.filter(p=>p.name.toLowerCase().includes(search.toLowerCase())||p.bed.includes(search)):patients;document.getElementById('patientCards').innerHTML=filtered.map((p,i)=>`<div class="patient-card" draggable="true" data-idx="${i}" ondragstart="dragPatientStart(event)" ondragover="event.preventDefault()" ondrop="dragPatientDrop(event,${i})" ondragend="dragPatientEnd()"><div style="font-size:14px;cursor:grab">⋮</div><div class="bed-badge">${p.bed}</div><div class="pc-info" onclick="openPatient(${p.id})"><div class="pc-name">${p.name}</div><div class="pc-sub">${p.age}a · ${p.dx}</div></div></div>`).join('')||'<div class="empty-state">Sin pacientes</div>';}
+
+let dragIdx=null;
+function dragPatientStart(e){dragIdx=e.currentTarget.dataset.idx;}
+function dragPatientDrop(e,toIdx){if(dragIdx!==null&&dragIdx!==toIdx){[patients[dragIdx],patients[toIdx]]=[patients[toIdx],patients[dragIdx]];save();renderList();}dragIdx=null;}
+function dragPatientEnd(){dragIdx=null;}
+
+function openPatient(id){cid=id;const p=patients.find(x=>x.id===id);document.getElementById('viewList').classList.remove('active');document.getElementById('viewDetail').classList.add('active');renderDetail(p);}
+function goBack(){cid=null;document.getElementById('viewDetail').classList.remove('active');document.getElementById('viewList').classList.add('active');}
+
+function renderDetail(p){document.getElementById('detailHeader').innerHTML=`<div><h2 style="font-size:16px;font-weight:700">${p.name}</h2><span style="font-size:11px;opacity:0.8">Cama ${p.bed}</span></div>`;const tabs=['General','Vitales','Indicas','Labs','Notas','IC','Sub','QX'];document.getElementById('tabsContainer').innerHTML=tabs.map((t,i)=>`<button class="tab-btn ${i===0?'active':''}" onclick="switchTab('${t.toLowerCase()}',this)">${t}</button>`).join('');switchTab('general');}
+
+function switchTab(tab){document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));event.target?.classList.add('active');const p=patients.find(x=>x.id===cid);let html='';if(tab==='general'){html=`<div style="background:var(--bg);padding:12px;border-radius:6px;margin-bottom:12px"><div class="form-label">Edad</div><div style="font-size:16px;font-weight:700">${p.age}a</div></div><div style="background:var(--bg);padding:12px;border-radius:6px;margin-bottom:12px"><div class="form-label">Diagnóstico</div><div>${p.dx}</div></div><button class="action-btn" onclick="openEditGeneral()">Editar</button>`;}else if(tab==='vitales'){if(!p.vitals)p.vitals=[];html=p.vitals.map((v,i)=>`<div class="item-card" draggable="true" ondragstart="dragItem(event,'vitales',${i})" ondragover="event.preventDefault()" ondrop="dropItem(event,'vitales',${i})"><div class="item-drag">↕</div><div class="item-content"><strong>FC: ${v.fc} lpm</strong> • FR: ${v.fr} rpm • TA: ${v.ta} • O₂: ${v.spo2}% • Dex: ${v.glu} mg/dL<div class="date-small">${fmtDate(v.date)}</div></div><div class="item-actions"><button class="item-btn item-edit" onclick="editItem('vitales',${i})">✏</button><button class="item-btn item-delete" onclick="deleteItem('vitales',${i})">✕</button></div></div>`).join('');html+=`<button class="action-btn" onclick="openEditVital()">+ Vital</button>`;}else if(tab==='indicas'){if(!p.indicas)p.indicas={dieta:[],soluciones:[],medicamentos:[],especiales:[]};const ind=p.indicas;const sections=['dieta','soluciones','medicamentos','especiales'];const titles={'dieta':'Dieta','soluciones':'Soluciones','medicamentos':'Medicamentos','especiales':'Indicaciones Especiales'};for(const sec of sections){html+=`<div class="sec-sep">${titles[sec]}</div>`;html+=ind[sec].map((item,i)=>`<div class="item-card" draggable="true" ondragstart="dragItem(event,'${sec}',${i})" ondragover="event.preventDefault()" ondrop="dropItem(event,'${sec}',${i})"><div class="item-drag">↕</div><div class="item-content">${sec==='medicamentos'?`<strong>${item.name}</strong><br><span style="color:var(--text-secondary);font-size:12px">${item.dose} • ${item.freq}</span>`:item.text}<div class="date-small">${fmtDate(item.date)}</div></div><div class="item-actions"><button class="item-btn item-edit" onclick="editIndica('${sec}',${i})">✏</button><button class="item-btn item-delete" onclick="deleteIndica('${sec}',${i})">✕</button></div></div>`).join('');html+=`<button class="action-btn" style="margin-top:8px" onclick="openAddIndica('${sec}')">+ Agregar</button>`;}}else if(tab==='labs'){if(!p.labs)p.labs=[];html=p.labs.map((l,i)=>`<div class="item-card" draggable="true" ondragstart="dragItem(event,'labs',${i})" ondragover="event.preventDefault()" ondrop="dropItem(event,'labs',${i})"><div class="item-drag">↕</div><div class="item-content"><strong>${l.name}</strong><div style="margin-top:6px;font-size:12px;color:var(--text-secondary);line-height:1.5;white-space:pre-wrap">${l.value}</div><div class="date-small">${fmtDate(l.date)}</div></div><div class="item-actions"><button class="item-btn item-edit" onclick="editLab(${i})">✏</button><button class="item-btn item-delete" onclick="deleteLab(${i})">✕</button></div></div>`).join('');html+=`<button class="action-btn" onclick="openAddLab()">+ Lab</button>`;}else if(tab==='notas'){if(!p.notas)p.notas=[];html=p.notas.map((n,i)=>`<div class="item-card" draggable="true" ondragstart="dragItem(event,'notas',${i})" ondragover="event.preventDefault()" ondrop="dropItem(event,'notas',${i})"><div class="item-drag">↕</div><div class="item-content">${n.text}<div class="date-small">${fmtDate(n.date?n.date.split(' ')[0]:todayStr())} <span class="version-badge">v${(n.versions||[]).length+1}</span></div></div><div class="item-actions"><button class="item-btn item-edit" onclick="editNota(${i})">✏</button><button class="item-btn" style="color:var(--primary)" onclick="showNoteVersions(${i})">⏱</button><button class="item-btn item-delete" onclick="deleteNota(${i})">✕</button></div></div>`).join('');html+=`<button class="action-btn" onclick="openAddNota()">+ Nota</button>`;}else if(tab==='ic'){if(!p.ic)p.ic=[];html=p.ic.map((item,i)=>`<div class="item-card" draggable="true" ondragstart="dragItem(event,'ic',${i})" ondragover="event.preventDefault()" ondrop="dropItem(event,'ic',${i})"><div class="item-drag">↕</div><div class="item-content"><strong>${item.service}</strong><br><span style="color:var(--text-secondary);font-size:12px">${item.reason}</span><div class="date-small">${fmtDate(item.date||todayStr())}</div></div><div class="item-actions"><button class="item-btn item-edit" onclick="editIC(${i})">✏</button><button class="item-btn item-delete" onclick="deleteIC(${i})">✕</button></div></div>`).join('');html+=`<button class="action-btn" onclick="openAddIC()">+ Agregar</button>`;}else if(tab==='sub'){if(!p.sub)p.sub=[];html=p.sub.map((item,i)=>`<div class="item-card" draggable="true" ondragstart="dragItem(event,'sub',${i})" ondragover="event.preventDefault()" ondrop="dropItem(event,'sub',${i})"><div class="item-drag">↕</div><div class="item-content"><strong>${item.name}</strong><br><span style="color:var(--text-secondary);font-size:12px">${item.detail}</span><div class="date-small">${fmtDate(item.date||todayStr())}</div></div><div class="item-actions"><button class="item-btn item-edit" onclick="editSub(${i})">✏</button><button class="item-btn item-delete" onclick="deleteSub(${i})">✕</button></div></div>`).join('');html+=`<button class="action-btn" onclick="openAddSub()">+ Agregar</button>`;}else if(tab==='qx'){if(!p.qx)p.qx={};const items=['Ayuno ≥8h','Consentimiento','Anestesia','BH/QS','Rx tórax','ECG','Venoclisis','Foley','Medicación'];html=items.map(item=>`<div style="display:flex;gap:8px;padding:10px;background:var(--bg);border-radius:6px;margin-bottom:6px;border:1px solid var(--border);cursor:pointer" onclick="toggleQX('${item}')"><input type="checkbox" ${p.qx[item]?'checked':''} style="cursor:pointer"><label style="flex:1;cursor:pointer;font-size:13px">${item}</label></div>`).join('');html+=`<button class="action-btn" onclick="openAddQXItem()">+ Agregar item</button>`;}document.getElementById('tabContent').innerHTML=html;}
+
+let dragData=null;
+function dragItem(e,type,idx){dragData={type,idx};}
+function dropItem(e,type,idx){if(dragData&&dragData.type===type&&dragData.idx!==idx){const p=patients.find(x=>x.id===cid);const arr=type==='medicamentos'||type==='dieta'||type==='soluciones'||type==='especiales'?p.indicas[type]:p[type];[arr[dragData.idx],arr[idx]]=[arr[idx],arr[dragData.idx]];save();switchTab(type.split('')[0]==='d'?'indicas':type);}dragData=null;}
+
+function editItem(type,idx){const p=patients.find(x=>x.id===cid);const item=p[type][idx];const ms=document.getElementById('modalSheet');let html='<div class="modal-handle"></div><div class="modal-title">Editar Vital</div>';html+=`<label class="form-label">Fecha</label><input class="form-input" id="m-date" type="date" value="${item.date}"><label class="form-label">Frecuencia Cardíaca (lpm)</label><input class="form-input" id="m-fc" value="${item.fc}"><label class="form-label">Frecuencia Respiratoria (rpm)</label><input class="form-input" id="m-fr" value="${item.fr||''}"><label class="form-label">Presión Arterial (mmHg)</label><input class="form-input" id="m-ta" value="${item.ta}"><label class="form-label">Oxígeno (%)</label><input class="form-input" id="m-spo2" value="${item.spo2}"><label class="form-label">Dextrostix (mg/dL)</label><input class="form-input" id="m-glu" value="${item.glu||''}">`;html+=`<div class="modal-actions"><button class="btn-cancel" onclick="closeModal()">Cancelar</button><button class="btn-save" onclick="saveEditItem('${type}',${idx})">Guardar</button></div>`;ms.innerHTML=html;document.getElementById('modalOverlay').classList.add('open');}
+
+function saveEditItem(type,idx){const p=patients.find(x=>x.id===cid);const item=p[type][idx];item.date=val('m-date');item.fc=val('m-fc');item.fr=val('m-fr');item.ta=val('m-ta');item.spo2=val('m-spo2');item.glu=val('m-glu');save();closeModal();switchTab(type);}
+
+function deleteItem(type,idx){if(confirm('¿Eliminar?')){const p=patients.find(x=>x.id===cid);p[type].splice(idx,1);save();switchTab(type);}}
+
+function editIndica(sec,idx){const p=patients.find(x=>x.id===cid);const item=p.indicas[sec][idx];const ms=document.getElementById('modalSheet');let html=`<div class="modal-handle"></div><div class="modal-title">Editar</div><label class="form-label">Fecha</label><input class="form-input" id="m-date" type="date" value="${item.date}">`;if(sec==='medicamentos'){html+=`<label class="form-label">Nombre</label><input class="form-input" id="m-name" value="${item.name}"><label class="form-label">Dosis</label><input class="form-input" id="m-dose" value="${item.dose}"><label class="form-label">Frecuencia</label><input class="form-input" id="m-freq" value="${item.freq}">`;}else{html+=`<label class="form-label">Descripción</label><textarea class="form-textarea" id="m-text">${item.text}</textarea>`;}html+=`<div class="modal-actions"><button class="btn-cancel" onclick="closeModal()">Cancelar</button><button class="btn-save" onclick="saveEditIndica('${sec}',${idx})">Guardar</button></div>`;ms.innerHTML=html;document.getElementById('modalOverlay').classList.add('open');}
+
+function saveEditIndica(sec,idx){const p=patients.find(x=>x.id===cid);const item=p.indicas[sec][idx];item.date=val('m-date');if(sec==='medicamentos'){item.name=val('m-name');item.dose=val('m-dose');item.freq=val('m-freq');}else{item.text=val('m-text');}save();closeModal();switchTab('indicas');}
+
+function deleteIndica(sec,idx){if(confirm('¿Eliminar?')){const p=patients.find(x=>x.id===cid);p.indicas[sec].splice(idx,1);save();switchTab('indicas');}}
+
+function openAddIndica(sec){const ms=document.getElementById('modalSheet');const titles={'dieta':'Dieta','soluciones':'Soluciones','medicamentos':'Medicamento','especiales':'Indicación'};let html=`<div class="modal-handle"></div><div class="modal-title">Agregar ${titles[sec]}</div><label class="form-label">Fecha</label><input class="form-input" id="m-date" type="date" value="${todayStr()}">`;if(sec==='medicamentos'){html+=`<label class="form-label">Nombre</label><input class="form-input" id="m-name"><label class="form-label">Dosis</label><input class="form-input" id="m-dose"><label class="form-label">Frecuencia</label><input class="form-input" id="m-freq">`;}else{html+=`<label class="form-label">Descripción</label><textarea class="form-textarea" id="m-text"></textarea>`;}html+=`<div class="modal-actions"><button class="btn-cancel" onclick="closeModal()">Cancelar</button><button class="btn-save" onclick="addIndica('${sec}')">Guardar</button></div>`;ms.innerHTML=html;document.getElementById('modalOverlay').classList.add('open');}
+
+function addIndica(sec){const p=patients.find(x=>x.id===cid);const newItem={id:Date.now(),date:val('m-date')};if(sec==='medicamentos'){newItem.name=val('m-name');newItem.dose=val('m-dose');newItem.freq=val('m-freq');}else{newItem.text=val('m-text');}p.indicas[sec].push(newItem);save();closeModal();switchTab('indicas');}
+
+function editLab(idx){const p=patients.find(x=>x.id===cid);const lab=p.labs[idx];const ms=document.getElementById('modalSheet');let html=`<div class="modal-handle"></div><div class="modal-title">Editar Lab</div><label class="form-label">Fecha</label><input class="form-input" id="m-date" type="date" value="${lab.date}"><label class="form-label">Título</label><input class="form-input" id="m-name" value="${lab.name}"><label class="form-label">Datos</label><textarea class="form-textarea" id="m-value">${lab.value}</textarea><div class="modal-actions"><button class="btn-cancel" onclick="closeModal()">Cancelar</button><button class="btn-save" onclick="saveEditLab(${idx})">Guardar</button></div>`;ms.innerHTML=html;document.getElementById('modalOverlay').classList.add('open');}
+
+function saveEditLab(idx){const p=patients.find(x=>x.id===cid);const lab=p.labs[idx];lab.date=val('m-date');lab.name=val('m-name');lab.value=val('m-value');save();closeModal();switchTab('labs');}
+
+function deleteLab(idx){if(confirm('¿Eliminar?')){const p=patients.find(x=>x.id===cid);p.labs.splice(idx,1);save();switchTab('labs');}}
+
+function openAddLab(){const ms=document.getElementById('modalSheet');let html=`<div class="modal-handle"></div><div class="modal-title">Agregar Lab</div><label class="form-label">Fecha</label><input class="form-input" id="m-date" type="date" value="${todayStr()}"><label class="form-label">Título</label><input class="form-input" id="m-name"><label class="form-label">Datos</label><textarea class="form-textarea" id="m-value"></textarea><div class="modal-actions"><button class="btn-cancel" onclick="closeModal()">Cancelar</button><button class="btn-save" onclick="addLab()">Guardar</button></div>`;ms.innerHTML=html;document.getElementById('modalOverlay').classList.add('open');}
+
+function addLab(){const p=patients.find(x=>x.id===cid);p.labs.push({id:Date.now(),date:val('m-date'),name:val('m-name'),value:val('m-value')});save();closeModal();switchTab('labs');}
+
+function editNota(idx){const p=patients.find(x=>x.id===cid);const nota=p.notas[idx];const ms=document.getElementById('modalSheet');let html=`<div class="modal-handle"></div><div class="modal-title">Editar Nota</div><label class="form-label">Fecha</label><input class="form-input" id="m-date" value="${nota.date}"><label class="form-label">Nota</label><textarea class="form-textarea" id="m-text">${nota.text}</textarea><div class="modal-actions"><button class="btn-cancel" onclick="closeModal()">Cancelar</button><button class="btn-save" onclick="saveEditNota(${idx})">Guardar</button></div>`;ms.innerHTML=html;document.getElementById('modalOverlay').classList.add('open');}
+
+function saveEditNota(idx){const p=patients.find(x=>x.id===cid);const nota=p.notas[idx];if(nota.text!==val('m-text')){if(!nota.versions)nota.versions=[];nota.versions.push({date:nota.date,text:nota.text});}nota.date=val('m-date');nota.text=val('m-text');save();closeModal();switchTab('notas');}
+
+function deleteNota(idx){if(confirm('¿Eliminar?')){const p=patients.find(x=>x.id===cid);p.notas.splice(idx,1);save();switchTab('notas');}}
+
+function openAddNota(){const ms=document.getElementById('modalSheet');const now=new Date().toLocaleString('es-MX');let html=`<div class="modal-handle"></div><div class="modal-title">Agregar Nota</div><label class="form-label">Fecha/Hora</label><input class="form-input" id="m-date" value="${now}"><label class="form-label">Nota</label><textarea class="form-textarea" id="m-text"></textarea><div class="modal-actions"><button class="btn-cancel" onclick="closeModal()">Cancelar</button><button class="btn-save" onclick="addNota()">Guardar</button></div>`;ms.innerHTML=html;document.getElementById('modalOverlay').classList.add('open');}
+
+function addNota(){const p=patients.find(x=>x.id===cid);p.notas.push({id:Date.now(),date:val('m-date'),text:val('m-text'),versions:[]});save();closeModal();switchTab('notas');}
+
+function showNoteVersions(idx){const p=patients.find(x=>x.id===cid);const nota=p.notas[idx];const versions=nota.versions||[];const ms=document.getElementById('modalSheet');let html=`<div class="modal-handle"></div><div class="modal-title">Versiones (v${versions.length+1})</div>`;versions.forEach((v,i)=>{html+=`<div style="border:1px solid var(--border);border-radius:6px;padding:10px;margin-bottom:8px"><div style="font-size:11px;color:var(--text-secondary);margin-bottom:6px">v${i+1} • ${v.date}</div><div style="font-size:12px;line-height:1.5">${v.text}</div></div>`;});html+=`<div class="modal-actions"><button class="btn-cancel" onclick="closeModal()" style="width:100%">Cerrar</button></div>`;ms.innerHTML=html;document.getElementById('modalOverlay').classList.add('open');}
+
+function openEditGeneral(){const p=patients.find(x=>x.id===cid);const ms=document.getElementById('modalSheet');let html=`<div class="modal-handle"></div><div class="modal-title">Editar Paciente</div><label class="form-label">Nombre</label><input class="form-input" id="m-name" value="${p.name}"><label class="form-label">Edad</label><input class="form-input" id="m-age" type="number" value="${p.age}"><label class="form-label">Cama</label><input class="form-input" id="m-bed" value="${p.bed}"><label class="form-label">Diagnóstico</label><input class="form-input" id="m-dx" value="${p.dx}"><label class="form-label">Alergias</label><input class="form-input" id="m-alergias" value="${p.allergies||''}"><div class="modal-actions"><button class="btn-cancel" onclick="closeModal()">Cancelar</button><button class="btn-save" onclick="saveEditGeneral()">Guardar</button></div>`;ms.innerHTML=html;document.getElementById('modalOverlay').classList.add('open');}
+
+function saveEditGeneral(){const p=patients.find(x=>x.id===cid);p.name=val('m-name');p.age=parseInt(val('m-age'));p.bed=val('m-bed');p.dx=val('m-dx');p.allergies=val('m-alergias');save();renderDetail(p);}
+
+function openEditVital(){const ms=document.getElementById('modalSheet');let html=`<div class="modal-handle"></div><div class="modal-title">Agregar Vital</div><label class="form-label">Fecha</label><input class="form-input" id="m-date" type="date" value="${todayStr()}"><label class="form-label">Frecuencia Cardíaca (lpm)</label><input class="form-input" id="m-fc" placeholder="72"><label class="form-label">Frecuencia Respiratoria (rpm)</label><input class="form-input" id="m-fr" placeholder="16"><label class="form-label">Presión Arterial (mmHg)</label><input class="form-input" id="m-ta" placeholder="120/80"><label class="form-label">Oxígeno (%)</label><input class="form-input" id="m-spo2" placeholder="98"><label class="form-label">Dextrostix (mg/dL)</label><input class="form-input" id="m-glu" placeholder="100"><div class="modal-actions"><button class="btn-cancel" onclick="closeModal()">Cancelar</button><button class="btn-save" onclick="addVital()">Guardar</button></div>`;ms.innerHTML=html;document.getElementById('modalOverlay').classList.add('open');}
+
+function addVital(){const p=patients.find(x=>x.id===cid);if(!p.vitals)p.vitals=[];p.vitals.push({id:Date.now(),date:val('m-date'),fc:val('m-fc'),fr:val('m-fr'),ta:val('m-ta'),spo2:val('m-spo2'),glu:val('m-glu'),versions:[]});save();closeModal();switchTab('vitales');}
+
+function openNewPatient(){const ms=document.getElementById('modalSheet');let html=`<div class="modal-handle"></div><div class="modal-title">Nuevo Paciente</div><label class="form-label">Nombre</label><input class="form-input" id="m-name"><label class="form-label">Edad</label><input class="form-input" id="m-age" type="number"><label class="form-label">Cama</label><input class="form-input" id="m-bed"><label class="form-label">Diagnóstico</label><input class="form-input" id="m-dx"><div class="modal-actions"><button class="btn-cancel" onclick="closeModal()">Cancelar</button><button class="btn-save" onclick="saveNewPatient()">Guardar</button></div>`;ms.innerHTML=html;document.getElementById('modalOverlay').classList.add('open');}
+
+function saveNewPatient(){patients.push({id:Date.now(),bed:val('m-bed'),name:val('m-name'),age:parseInt(val('m-age')),dx:val('m-dx'),status:'stable',admit:todayStr(),allergies:'',vitals:[],indicas:{dieta:[],soluciones:[],medicamentos:[],especiales:[]},labs:[],notas:[],ic:[],sub:[],qx:{}});save();closeModal();renderList();}
+
+function editIC(idx){const p=patients.find(x=>x.id===cid);const item=p.ic[idx];const ms=document.getElementById('modalSheet');let html=`<div class="modal-handle"></div><div class="modal-title">Editar IC</div><label class="form-label">Fecha</label><input class="form-input" id="m-date" type="date" value="${item.date||todayStr()}"><label class="form-label">Servicio</label><input class="form-input" id="m-service" value="${item.service}"><label class="form-label">Motivo</label><textarea class="form-textarea" id="m-reason">${item.reason}</textarea><div class="modal-actions"><button class="btn-cancel" onclick="closeModal()">Cancelar</button><button class="btn-save" onclick="saveEditIC(${idx})">Guardar</button></div>`;ms.innerHTML=html;document.getElementById('modalOverlay').classList.add('open');}
+
+function saveEditIC(idx){const p=patients.find(x=>x.id===cid);const item=p.ic[idx];item.date=val('m-date');item.service=val('m-service');item.reason=val('m-reason');save();closeModal();switchTab('ic');}
+
+function deleteIC(idx){if(confirm('¿Eliminar?')){const p=patients.find(x=>x.id===cid);p.ic.splice(idx,1);save();switchTab('ic');}}
+
+function openAddIC(){const ms=document.getElementById('modalSheet');let html=`<div class="modal-handle"></div><div class="modal-title">Agregar IC</div><label class="form-label">Fecha</label><input class="form-input" id="m-date" type="date" value="${todayStr()}"><label class="form-label">Servicio</label><input class="form-input" id="m-service"><label class="form-label">Motivo</label><textarea class="form-textarea" id="m-reason"></textarea><div class="modal-actions"><button class="btn-cancel" onclick="closeModal()">Cancelar</button><button class="btn-save" onclick="addIC()">Guardar</button></div>`;ms.innerHTML=html;document.getElementById('modalOverlay').classList.add('open');}
+
+function addIC(){const p=patients.find(x=>x.id===cid);p.ic.push({id:Date.now(),date:val('m-date'),service:val('m-service'),reason:val('m-reason')});save();closeModal();switchTab('ic');}
+
+function editSub(idx){const p=patients.find(x=>x.id===cid);const item=p.sub[idx];const ms=document.getElementById('modalSheet');let html=`<div class="modal-handle"></div><div class="modal-title">Editar Sub</div><label class="form-label">Fecha</label><input class="form-input" id="m-date" type="date" value="${item.date||todayStr()}"><label class="form-label">Estudio</label><input class="form-input" id="m-name" value="${item.name}"><label class="form-label">Indicación</label><textarea class="form-textarea" id="m-detail">${item.detail}</textarea><div class="modal-actions"><button class="btn-cancel" onclick="closeModal()">Cancelar</button><button class="btn-save" onclick="saveEditSub(${idx})">Guardar</button></div>`;ms.innerHTML=html;document.getElementById('modalOverlay').classList.add('open');}
+
+function saveEditSub(idx){const p=patients.find(x=>x.id===cid);const item=p.sub[idx];item.date=val('m-date');item.name=val('m-name');item.detail=val('m-detail');save();closeModal();switchTab('sub');}
+
+function deleteSub(idx){if(confirm('¿Eliminar?')){const p=patients.find(x=>x.id===cid);p.sub.splice(idx,1);save();switchTab('sub');}}
+
+function openAddSub(){const ms=document.getElementById('modalSheet');let html=`<div class="modal-handle"></div><div class="modal-title">Agregar Sub</div><label class="form-label">Fecha</label><input class="form-input" id="m-date" type="date" value="${todayStr()}"><label class="form-label">Estudio</label><input class="form-input" id="m-name"><label class="form-label">Indicación</label><textarea class="form-textarea" id="m-detail"></textarea><div class="modal-actions"><button class="btn-cancel" onclick="closeModal()">Cancelar</button><button class="btn-save" onclick="addSub()">Guardar</button></div>`;ms.innerHTML=html;document.getElementById('modalOverlay').classList.add('open');}
+
+function addSub(){const p=patients.find(x=>x.id===cid);p.sub.push({id:Date.now(),date:val('m-date'),name:val('m-name'),detail:val('m-detail')});save();closeModal();switchTab('sub');}
+
+function toggleQX(item){const p=patients.find(x=>x.id===cid);p.qx[item]=!p.qx[item];save();switchTab('qx');}
+
+function openAddQXItem(){const ms=document.getElementById('modalSheet');let html=`<div class="modal-handle"></div><div class="modal-title">Agregar Item QX</div><label class="form-label">Descripción</label><input class="form-input" id="m-item"><div class="modal-actions"><button class="btn-cancel" onclick="closeModal()">Cancelar</button><button class="btn-save" onclick="addQXItem()">Guardar</button></div>`;ms.innerHTML=html;document.getElementById('modalOverlay').classList.add('open');}
+
+function addQXItem(){const p=patients.find(x=>x.id===cid);const item=val('m-item');if(item){if(!p.qxExtra)p.qxExtra=[];p.qxExtra.push(item);save();closeModal();switchTab('qx');}}
+
+function closeModal(){document.getElementById('modalOverlay').classList.remove('open');}
+
+document.getElementById('searchInput').addEventListener('input',e=>renderList(e.target.value));
+load();
+renderList();
+</script>
+</body>
+</html>
