@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mi Residencia</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database.js"></script>
+<style>
+:root{--primary:#0052cc;--text:#1a1a1a;--text-secondary:#666;--bg:#f8fafb;--border:#e0e3e8}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:system-ui,sans-serif;background:var(--bg);color:var(--text)}
+#app{display:flex;height:100vh;overflow:hidden}
+.view{display:none;flex:1;flex-direction:column}
+.view.active{display:flex}
+.topbar{background:linear-gradient(135deg,#0052cc,#003d99);color:white;padding:14px 16px;display:flex;justify-content:space-between;align-items:center}
+.login-view{display:flex;align-items:center;justify-content:center;background:white}
+.login-card{text-align:center;padding:40px;max-width:400px}
+.login-title{font-size:28px;font-weight:700;margin-bottom:10px}
+.google-btn{background:white;border:1px solid var(--border);padding:12px 24px;border-radius:8px;cursor:pointer;font-weight:600;display:flex;align-items:center;justify-content:center;gap:10px;margin-top:20px}
+.google-btn:hover{background:var(--bg)}
+.search-wrap{padding:12px 16px;border-bottom:1px solid var(--border)}
+.search-wrap input{width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:8px}
+.content{flex:1;overflow-y:auto}
+.patient-card{padding:12px 16px;border-bottom:1px solid var(--border);cursor:pointer;display:flex;gap:12px}
+.patient-card:hover{background:var(--bg)}
+.bed-badge{width:40px;height:40px;background:#e6f0ff;color:var(--primary);font-weight:700;display:flex;align-items:center;justify-content:center;border-radius:8px}
+.pc-info{flex:1}
+.pc-name{font-weight:600;font-size:14px}
+.pc-sub{font-size:12px;color:var(--text-secondary)}
+.detail-topbar{background:linear-gradient(135deg,#0052cc,#003d99);color:white;padding:12px 16px;display:flex;gap:12px;align-items:center}
+.back-btn{background:none;border:none;color:white;font-size:20px;cursor:pointer}
+.sync-btn,.logout-btn{background:rgba(255,255,255,0.2);border:none;color:white;padding:8px 12px;border-radius:6px;cursor:pointer;font-size:12px}
+.sync-btn:hover,.logout-btn:hover{background:rgba(255,255,255,0.3)}
+.tabs-scroll{display:flex;border-bottom:1px solid var(--border);overflow-x:auto;background:white}
+.tab-btn{background:none;border:none;padding:12px 14px;font-size:12px;font-weight:600;color:var(--text-secondary);cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap}
+.tab-btn.active{color:var(--primary);border-bottom-color:var(--primary)}
+.tab-content{flex:1;overflow-y:auto;padding:16px}
+.item-card{border:1px solid var(--border);border-radius:6px;padding:10px;margin-bottom:8px;border-left:4px solid var(--primary);background:white}
+.item-content{flex:1;font-size:13px}
+.action-btn{width:100%;padding:11px;font-size:13px;font-weight:600;border-radius:6px;cursor:pointer;margin-top:12px;background:var(--bg);color:var(--primary);border:1px solid var(--border)}
+.action-btn:hover{background:var(--primary);color:white}
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.4);z-index:1000;align-items:flex-end;justify-content:center}
+.modal-overlay.open{display:flex}
+.modal-sheet{background:white;border-radius:16px 16px 0 0;padding:18px;width:100%;max-height:90vh;overflow-y:auto}
+.form-label{font-size:11px;font-weight:700;color:var(--text-secondary);display:block;margin:10px 0 5px;text-transform:uppercase}
+.form-input,.form-textarea{width:100%;padding:9px;border:1px solid var(--border);border-radius:6px;background:var(--bg);font-size:13px;margin-bottom:8px}
+.modal-actions{display:flex;gap:8px;margin-top:12px}
+.btn-save,.btn-cancel{flex:1;padding:11px;border:none;border-radius:6px;cursor:pointer;font-weight:600}
+.btn-save{background:var(--primary);color:white}
+.btn-cancel{background:var(--bg);border:1px solid var(--border)}
+@media(min-width:1200px){#app{flex-direction:row}#viewList{width:380px;border-right:1px solid var(--border)}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="loginView" class="login-view active">
+    <div class="login-card">
+      <div class="login-title">Mi Residencia</div>
+      <p style="color:var(--text-secondary);margin:10px 0">Sistema Clínico de Pacientes</p>
+      <button class="google-btn" onclick="loginGoogle()">
+        <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' width='20'%3E%3Cpath fill='%234285F4' d='M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z'/%3E%3Cpath fill='%2334A853' d='M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z'/%3E%3Cpath fill='%23FBBC05' d='M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22z'/%3E%3Cpath fill='%23EA4335' d='M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z'/%3E%3C/svg%3E">
+        Ingresar con Google
+      </button>
+    </div>
+  </div>
+
+  <div id="viewList" class="view">
+    <div class="topbar">
+      <div style="font-weight:700;font-size:18px">Mi Residencia</div>
+      <div style="display:flex;gap:10px">
+        <button class="sync-btn" onclick="syncData()">🔄 Sincronizar</button>
+        <button class="logout-btn" onclick="logout()">Salir</button>
+      </div>
+    </div>
+    <div class="search-wrap"><input type="text" id="searchInput" placeholder="Buscar…"></div>
+    <div class="content" id="patientCards"></div>
+    <div style="padding:12px 16px;text-align:center;color:var(--primary);cursor:pointer;border:1px dashed var(--border);margin:12px;border-radius:6px" onclick="openNewPatient()">+ Agregar paciente</div>
+  </div>
+
+  <div id="viewDetail" class="view">
+    <div class="detail-topbar">
+      <button class="back-btn" onclick="goBack()">←</button>
+      <div id="detailHeader" style="flex:1"></div>
+    </div>
+    <div class="tabs-scroll" id="tabsContainer"></div>
+    <div id="tabContent" class="tab-content"></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modalOverlay" onclick="if(event.target===this)closeModal()">
+  <div class="modal-sheet" id="modalSheet"></div>
+</div>
+
+<script>
+const fbConfig={apiKey:"AIzaSyCzENj3sIAhT1cqlXzJj-XxzCYRXsSs7yI",authDomain:"resi-e6f80.firebaseapp.com",databaseURL:"https://resi-e6f80-default-rtdb.firebaseio.com",projectId:"resi-e6f80",storageBucket:"resi-e6f80.firebasestorage.app",messagingSenderId:"264620628192",appId:"1:264620628192:web:cc302dbadaa1deb350d885"};
+
+let patients=[],cid=null,user=null;
+
+try{firebase.initializeApp(fbConfig);}catch(e){console.log("Firebase ya inicializado");}
+
+firebase.auth().onAuthStateChanged(u=>{user=u;if(user){document.getElementById('loginView').classList.remove('active');document.getElementById('viewList').classList.add('active');loadData();renderList();logAccess();}else{document.getElementById('viewList').classList.remove('active');document.getElementById('viewDetail').classList.remove('active');document.getElementById('loginView').classList.add('active');}});
+
+function loginGoogle(){firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(e=>alert('Error: '+e.message));}
+
+function logout(){firebase.auth().signOut();}
+
+function syncData(){if(!user){alert('No autenticado');return;}document.getElementById('syncBtn').textContent='⏳ Sincronizando...';firebase.database().ref('patients').set(patients).then(()=>{document.getElementById('syncBtn').textContent='✅ Sincronizado!';setTimeout(()=>{document.getElementById('syncBtn').textContent='🔄 Sincronizar'},2000);logAccess();}).catch(e=>alert('Error: '+e.message));}
+
+function logAccess(){if(!user)return;const now=new Date().toLocaleString('es-MX');firebase.database().ref('accessLog').push({timestamp:now,email:user.email});}
+
+function loadData(){try{const d=JSON.parse(localStorage.getItem('residencia_v15'));if(d&&d.length)patients=d;else patients=makeSample();}catch(e){patients=makeSample();}}
+
+function save(){localStorage.setItem('residencia_v15',JSON.stringify(patients));}
+
+function makeSample(){return[{id:1,bed:'101',name:'González A.',age:67,dx:'IC',status:'watch',admit:'2026-05-15',allergies:'Penicilina',vitals:[{id:1,date:'2026-05-20',fc:'88',fr:'18',ta:'145/90',spo2:'94',glu:'142',versions:[]}],indicas:{dieta:[{id:1,text:'NPO post 18hs',date:'2026-05-20'}],soluciones:[],medicamentos:[],especiales:[]},labs:[{id:1,name:'Peso',value:'75kg',date:'2026-05-20'}],notas:[],ic:[],sub:[],qx:{}}];}
+
+function renderList(search=''){const f=search?patients.filter(p=>p.name.toLowerCase().includes(search.toLowerCase())||p.bed.includes(search)):patients;document.getElementById('patientCards').innerHTML=f.map(p=>`<div class="patient-card" onclick="openPatient(${p.id})"><div class="bed-badge">${p.bed}</div><div class="pc-info"><div class="pc-name">${p.name}</div><div class="pc-sub">${p.age}a · ${p.dx}</div></div></div>`).join('');}
+
+function openPatient(id){cid=id;const p=patients.find(x=>x.id===id);document.getElementById('viewList').classList.remove('active');document.getElementById('viewDetail').classList.add('active');document.getElementById('detailHeader').innerHTML=`<h2 style="font-size:16px;font-weight:700;margin:0">${p.name}</h2><span style="font-size:11px;opacity:0.8">Cama ${p.bed}</span>`;const tabs=['General','Vitales','Indicas','Labs','Notas','IC','Sub','QX'];document.getElementById('tabsContainer').innerHTML=tabs.map((t,i)=>`<button class="tab-btn ${i===0?'active':''}" onclick="switchTab('${t.toLowerCase()}',event.target)">${t}</button>`).join('');switchTab('general');}
+
+function goBack(){cid=null;document.getElementById('viewDetail').classList.remove('active');document.getElementById('viewList').classList.add('active');}
+
+function switchTab(tab,btn){if(btn){document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');}const p=patients.find(x=>x.id===cid);let html='';if(tab==='general'){html=`<div style="background:var(--bg);padding:12px;border-radius:6px"><div class="form-label">Edad</div><div>${p.age} años</div></div>`;}else if(tab==='vitales'){if(!p.vitals)p.vitals=[];html=p.vitals.map((v,i)=>`<div class="item-card"><strong>FC: ${v.fc}</strong> • FR: ${v.fr} • TA: ${v.ta} • O₂: ${v.spo2}% • Dex: ${v.glu}</div>`).join('');html+=`<button class="action-btn" onclick="openAddVital()">+ Vital</button>`;}else if(tab==='indicas'){if(!p.indicas)p.indicas={dieta:[],soluciones:[],medicamentos:[],especiales:[]};['dieta','soluciones','medicamentos','especiales'].forEach(sec=>{const items=p.indicas[sec];html+=`<div style="margin-top:12px"><strong>${sec}</strong></div>`;html+=items.map((item,i)=>`<div class="item-card">${item.text||item.name}</div>`).join('');html+=`<button class="action-btn" onclick="openAddIndica('${sec}')">+ Agregar</button>`});}else if(tab==='labs'){if(!p.labs)p.labs=[];html=p.labs.map((l,i)=>`<div class="item-card"><strong>${l.name}</strong><div style="font-size:12px;margin-top:4px">${l.value}</div></div>`).join('');html+=`<button class="action-btn" onclick="openAddLab()">+ Lab</button>`;}else if(tab==='notas'){if(!p.notas)p.notas=[];html=p.notas.map((n,i)=>`<div class="item-card">${n.text}</div>`).join('');html+=`<button class="action-btn" onclick="openAddNota()">+ Nota</button>`;}else if(tab==='ic'){if(!p.ic)p.ic=[];html=p.ic.map((item,i)=>`<div class="item-card"><strong>${item.service}</strong></div>`).join('');html+=`<button class="action-btn" onclick="openAddIC()">+ Agregar</button>`;}else if(tab==='sub'){if(!p.sub)p.sub=[];html=p.sub.map((item,i)=>`<div class="item-card"><strong>${item.name}</strong></div>`).join('');html+=`<button class="action-btn" onclick="openAddSub()">+ Agregar</button>`;}else if(tab==='qx'){if(!p.qx)p.qx={};['Ayuno','Consentimiento','Anestesia','BH/QS','Rx tórax'].forEach(item=>{html+=`<div style="display:flex;gap:8px;padding:10px;background:var(--bg);border-radius:6px;margin-bottom:6px"><input type="checkbox" ${p.qx[item]?'checked':''} onchange="p.qx['${item}']=this.checked;save()"><label style="flex:1">${item}</label></div>`});html+=`<button class="action-btn" onclick="openAddQXItem()">+ Agregar</button>`;}document.getElementById('tabContent').innerHTML=html;}
+
+function openAddVital(){const ms=document.getElementById('modalSheet');ms.innerHTML=`<div style="width:36px;height:4px;background:var(--border);border-radius:2px;margin:0 auto 12px"></div><div style="font-size:17px;font-weight:700;margin-bottom:12px">Agregar Vital</div><label class="form-label">Fecha</label><input class="form-input" id="m-date" type="date" value="${new Date().toISOString().split('T')[0]}"><label class="form-label">FC</label><input class="form-input" id="m-fc" placeholder="72"><label class="form-label">FR</label><input class="form-input" id="m-fr" placeholder="16"><label class="form-label">TA</label><input class="form-input" id="m-ta" placeholder="120/80"><label class="form-label">O₂</label><input class="form-input" id="m-spo2" placeholder="98"><label class="form-label">Dex</label><input class="form-input" id="m-glu" placeholder="100"><div class="modal-actions"><button class="btn-cancel" onclick="closeModal()">Cancelar</button><button class="btn-save" onclick="addVital()">Guardar</button></div>`;document.getElementById('modalOverlay').classList.add('open');}
+
+function addVital(){const p=patients.find(x=>x.id===cid);if(!p.vitals)p.vitals=[];p.vitals.push({id:Date.now(),date:document.getElementById('m-date').value,fc:document.getElementById('m-fc').value,fr:document.getElementById('m-fr').value,ta:document.getElementById('m-ta').value,spo2:document.getElementById('m-spo2').value,glu:document.getElementById('m-glu').value,versions:[]});save();closeModal();switchTab('vitales');}
+
+function openAddIndica(sec){const ms=document.getElementById('modalSheet');ms.innerHTML=`<div style="width:36px;height:4px;background:var(--border);border-radius:2px;margin:0 auto 12px"></div><div style="font-size:17px;font-weight:700;margin-bottom:12px">Agregar ${sec}</div><label class="form-label">Descripción</label><textarea class="form-textarea" id="m-text"></textarea><div class="modal-actions"><button class="btn-cancel" onclick="closeModal()">Cancelar</button><button class="btn-save" onclick="addIndica('${sec}')">Guardar</button></div>`;document.getElementById('modalOverlay').classList.add('open');}
+
+function addIndica(sec){const p=patients.find(x=>x.id===cid);p.indicas[sec].push({id:Date.now(),text:document.getElementById('m-text').value,date:new Date().toISOString().split('T')[0]});save();closeModal();switchTab('indicas');}
+
+function openAddLab(){const ms=document.getElementById('modalSheet');ms.innerHTML=`<div style="width:36px;height:4px;background:var(--border);border-radius:2px;margin:0 auto 12px"></div><div style="font-size:17px;font-weight:700;margin-bottom:12px">Agregar Lab</div><label class="form-label">Fecha</label><input class="form-input" id="m-date" type="date" value="${new Date().toISOString().split('T')[0]}"><label class="form-label">Nombre</label><input class="form-input" id="m-name"><label class="form-label">Datos</label><textarea class="form-textarea" id="m-value"></textarea><div class="modal-actions"><button class="btn-cancel" onclick="closeModal()">Cancelar</button><button class="btn-save" onclick="addLab()">Guardar</button></div>`;document.getElementById('modalOverlay').classList.add('open');}
+
+function addLab(){const p=patients.find(x=>x.id===cid);if(!p.labs)p.labs=[];p.labs.push({id:Date.now(),date:document.getElementById('m-date').value,name:document.getElementById('m-name').value,value:document.getElementById('m-value').value});save();closeModal();switchTab('labs');}
+
+function openAddNota(){const ms=document.getElementById('modalSheet');ms.innerHTML=`<div style="width:36px;height:4px;background:var(--border);border-radius:2px;margin:0 auto 12px"></div><div style="font-size:17px;font-weight:700;margin-bottom:12px">Agregar Nota</div><label class="form-label">Nota</label><textarea class="form-textarea" id="m-text"></textarea><div class="modal-actions"><button class="btn-cancel" onclick="closeModal()">Cancelar</button><button class="btn-save" onclick="addNota()">Guardar</button></div>`;document.getElementById('modalOverlay').classList.add('open');}
+
+function addNota(){const p=patients.find(x=>x.id===cid);if(!p.notas)p.notas=[];p.notas.push({id:Date.now(),date:new Date().toLocaleString('es-MX'),text:document.getElementById('m-text').value,versions:[]});save();closeModal();switchTab('notas');}
+
+function openAddIC(){const ms=document.getElementById('modalSheet');ms.innerHTML=`<div style="width:36px;height:4px;background:var(--border);border-radius:2px;margin:0 auto 12px"></div><div style="font-size:17px;font-weight:700;margin-bottom:12px">Agregar IC</div><label class="form-label">Servicio</label><input class="form-input" id="m-service"><label class="form-label">Motivo</label><textarea class="form-textarea" id="m-reason"></textarea><div class="modal-actions"><button class="btn-cancel" onclick="closeModal()">Cancelar</button><button class="btn-save" onclick="addIC()">Guardar</button></div>`;document.getElementById('modalOverlay').classList.add('open');}
+
+function addIC(){const p=patients.find(x=>x.id===cid);if(!p.ic)p.ic=[];p.ic.push({id:Date.now(),date:new Date().toISOString().split('T')[0],service:document.getElementById('m-service').value,reason:document.getElementById('m-reason').value});save();closeModal();switchTab('ic');}
+
+function openAddSub(){const ms=document.getElementById('modalSheet');ms.innerHTML=`<div style="width:36px;height:4px;background:var(--border);border-radius:2px;margin:0 auto 12px"></div><div style="font-size:17px;font-weight:700;margin-bottom:12px">Agregar Sub</div><label class="form-label">Estudio</label><input class="form-input" id="m-name"><label class="form-label">Indicación</label><textarea class="form-textarea" id="m-detail"></textarea><div class="modal-actions"><button class="btn-cancel" onclick="closeModal()">Cancelar</button><button class="btn-save" onclick="addSub()">Guardar</button></div>`;document.getElementById('modalOverlay').classList.add('open');}
+
+function addSub(){const p=patients.find(x=>x.id===cid);if(!p.sub)p.sub=[];p.sub.push({id:Date.now(),date:new Date().toISOString().split('T')[0],name:document.getElementById('m-name').value,detail:document.getElementById('m-detail').value});save();closeModal();switchTab('sub');}
+
+function openAddQXItem(){const ms=document.getElementById('modalSheet');ms.innerHTML=`<div style="width:36px;height:4px;background:var(--border);border-radius:2px;margin:0 auto 12px"></div><div style="font-size:17px;font-weight:700;margin-bottom:12px">Agregar Item</div><label class="form-label">Descripción</label><input class="form-input" id="m-item"><div class="modal-actions"><button class="btn-cancel" onclick="closeModal()">Cancelar</button><button class="btn-save" onclick="addQXItem()">Guardar</button></div>`;document.getElementById('modalOverlay').classList.add('open');}
+
+function addQXItem(){const p=patients.find(x=>x.id===cid);const item=document.getElementById('m-item').value;if(item){if(!p.qxExtra)p.qxExtra=[];p.qxExtra.push(item);save();closeModal();switchTab('qx');}}
+
+function openNewPatient(){const ms=document.getElementById('modalSheet');ms.innerHTML=`<div style="width:36px;height:4px;background:var(--border);border-radius:2px;margin:0 auto 12px"></div><div style="font-size:17px;font-weight:700;margin-bottom:12px">Nuevo Paciente</div><label class="form-label">Nombre</label><input class="form-input" id="m-name"><label class="form-label">Edad</label><input class="form-input" id="m-age" type="number"><label class="form-label">Cama</label><input class="form-input" id="m-bed"><label class="form-label">Diagnóstico</label><input class="form-input" id="m-dx"><div class="modal-actions"><button class="btn-cancel" onclick="closeModal()">Cancelar</button><button class="btn-save" onclick="saveNewPatient()">Guardar</button></div>`;document.getElementById('modalOverlay').classList.add('open');}
+
+function saveNewPatient(){patients.push({id:Date.now(),bed:document.getElementById('m-bed').value,name:document.getElementById('m-name').value,age:parseInt(document.getElementById('m-age').value),dx:document.getElementById('m-dx').value,status:'stable',admit:new Date().toISOString().split('T')[0],allergies:'',vitals:[],indicas:{dieta:[],soluciones:[],medicamentos:[],especiales:[]},labs:[],notas:[],ic:[],sub:[],qx:{}});save();closeModal();renderList();}
+
+function closeModal(){document.getElementById('modalOverlay').classList.remove('open');}
+
+document.getElementById('searchInput').addEventListener('input',e=>renderList(e.target.value));
+loadData();
+</script>
+</body>
+</html>
